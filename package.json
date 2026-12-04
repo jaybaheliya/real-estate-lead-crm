@@ -9,7 +9,10 @@
     "lint": "next lint",
     "typecheck": "tsc --noEmit",
     "test": "tsx --test src/lib/__tests__/*.test.ts",
-    "seed": "tsx scripts/seed.ts"
+    "seed": "tsx scripts/seed.ts",
+    "docs:pdf": "tsx scripts/generate-docs-pdf.ts",
+    "docs:kt": "tsx scripts/generate-kt-docs.ts",
+    "docs:client": "tsx scripts/generate-client-guide.ts"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.1.0",
@@ -38,6 +41,7 @@
     "@types/react": "^18.3.18",
     "@types/react-dom": "^18.3.6",
     "autoprefixer": "^10.4.20",
+    "docx": "^9.16.2",
     "eslint": "^8.57.1",
     "eslint-config-next": "^14.2.21",
     "postcss": "^8.4.49",
