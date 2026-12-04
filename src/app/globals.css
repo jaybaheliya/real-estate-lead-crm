@@ -1,0 +1,84 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --background: 210 40% 98%;
+    --foreground: 222.2 47.4% 11.2%;
+    --card: 0 0% 100%;
+    --card-foreground: 222.2 47.4% 11.2%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 222.2 47.4% 11.2%;
+    --primary: 238.7 83.5% 58.6%;
+    --primary-foreground: 210 40% 98%;
+    --secondary: 214.3 31.8% 93.4%;
+    --secondary-foreground: 222.2 47.4% 11.2%;
+    --muted: 210 40% 96.1%;
+    --muted-foreground: 215.4 16.3% 46.9%;
+    --accent: 226 100% 96%;
+    --accent-foreground: 238.7 83.5% 50%;
+    --destructive: 0 84.2% 60.2%;
+    --destructive-foreground: 210 40% 98%;
+    --border: 214.3 31.8% 90%;
+    --input: 214.3 31.8% 89%;
+    --ring: 238.7 83.5% 58.6%;
+    --radius: 0.75rem;
+    --chart-1: 239 84% 62%;
+    --chart-2: 199 89% 48%;
+    --chart-3: 160 84% 39%;
+    --chart-4: 38 92% 50%;
+    --chart-5: 271 81% 56%;
+  }
+
+  .dark {
+    --background: 222.2 47.4% 6.5%;
+    --foreground: 210 40% 96%;
+    --card: 222.2 44% 10%;
+    --card-foreground: 210 40% 96%;
+    --popover: 222.2 44% 10%;
+    --popover-foreground: 210 40% 96%;
+    --primary: 234.5 89.5% 68.8%;
+    --primary-foreground: 222.2 47.4% 11.2%;
+    --secondary: 217.2 32.6% 17.5%;
+    --secondary-foreground: 210 40% 96%;
+    --muted: 217.2 32.6% 16%;
+    --muted-foreground: 215 20.2% 65.1%;
+    --accent: 234 45% 20%;
+    --accent-foreground: 234 90% 80%;
+    --destructive: 0 62.8% 45.6%;
+    --destructive-foreground: 210 40% 98%;
+    --border: 217.2 32.6% 19%;
+    --input: 217.2 32.6% 21%;
+    --ring: 234.5 89.5% 68.8%;
+    --chart-1: 235 90% 69%;
+    --chart-2: 199 89% 55%;
+    --chart-3: 160 72% 48%;
+    --chart-4: 38 92% 58%;
+    --chart-5: 271 81% 65%;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  body {
+    @apply bg-background text-foreground antialiased selection:bg-indigo-500/20 selection:text-indigo-700 dark:selection:text-indigo-200;
+  }
+}
+
+/* Custom sleek scrollbars for Kanban and tables */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  @apply rounded-full bg-slate-300/80 dark:bg-slate-700/80;
+}
+::-webkit-scrollbar-thumb:hover {
+  @apply bg-slate-400 dark:bg-slate-600;
+}
