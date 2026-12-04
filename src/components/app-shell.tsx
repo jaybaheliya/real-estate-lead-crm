@@ -20,6 +20,7 @@ import {
   Settings,
   Sun,
   Trophy,
+  UserCheck,
   Users,
   X,
 } from "lucide-react";
@@ -58,6 +59,7 @@ const NAV_SECTIONS: {
   {
     sectionKey: "sec_growth",
     items: [
+      { href: "/agents", labelKey: "nav_agents", icon: UserCheck },
       { href: "/leaderboard", labelKey: "nav_leaderboard", icon: Trophy },
       { href: "/import", labelKey: "nav_import", icon: FileSpreadsheet },
       { href: "/meta", labelKey: "nav_meta", icon: Megaphone },
@@ -280,6 +282,7 @@ export function AppShell({
             <div className="grid grid-cols-3 gap-2">
               {[
                 { href: "/dashboard", labelKey: "nav_dashboard" as const, icon: LayoutDashboard },
+                { href: "/agents", labelKey: "nav_agents" as const, icon: UserCheck },
                 { href: "/deals", labelKey: "nav_deals" as const, icon: BadgeIndianRupee },
                 { href: "/tools", labelKey: "nav_tools" as const, icon: Calculator },
                 { href: "/leaderboard", labelKey: "nav_leaderboard" as const, icon: Trophy },

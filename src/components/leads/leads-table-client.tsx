@@ -6,6 +6,8 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import {
   Calendar,
+  ChevronLeft,
+  ChevronRight,
   Download,
   FileSpreadsheet,
   Filter,
@@ -96,6 +98,8 @@ export function LeadsTableClient({
     null
   );
   const [deleting, setDeleting] = React.useState(false);
+  const [currentPage, setCurrentPage] = React.useState(1);
+  const [pageSize, setPageSize] = React.useState(10);
 
   React.useEffect(() => {
     setLeads(initialLeads);
@@ -169,15 +173,42 @@ export function LeadsTableClient({
     dateFilter,
   ]);
 
-  const allFilteredSelected =
-    filteredLeads.length > 0 &&
-    filteredLeads.every((l) => selectedIds.has(l.id));
+  React.useEffect(() => {
+    setCurrentPage(1);
+  }, [
+    search,
+    statusFilter,
+    sourceFilter,
+    agentFilter,
+    campaignFilter,
+    dateFilter,
+    pageSize,
+  ]);
+
+  const totalPages = Math.max(1, Math.ceil(filteredLeads.length / pageSize));
+  const safePage = Math.min(currentPage, totalPages);
+  const paginatedLeads = React.useMemo(() => {
+    const start = (safePage - 1) * pageSize;
+    return filteredLeads.slice(start, start + pageSize);
+  }, [filteredLeads, safePage, pageSize]);
+
+  const allPageSelected =
+    paginatedLeads.length > 0 &&
+    paginatedLeads.every((l) => selectedIds.has(l.id));
 
   function toggleSelectAll() {
-    if (allFilteredSelected) {
-      setSelectedIds(new Set());
+    if (allPageSelected) {
+      setSelectedIds((prev) => {
+        const next = new Set(prev);
+        paginatedLeads.forEach((l) => next.delete(l.id));
+        return next;
+      });
     } else {
-      setSelectedIds(new Set(filteredLeads.map((l) => l.id)));
+      setSelectedIds((prev) => {
+        const next = new Set(prev);
+        paginatedLeads.forEach((l) => next.add(l.id));
+        return next;
+      });
     }
   }
 
@@ -673,9 +704,9 @@ export function LeadsTableClient({
                 <TableRow className="bg-muted/40">
                   <TableHead className="w-10">
                     <Checkbox
-                      checked={allFilteredSelected}
+                      checked={allPageSelected}
                       onCheckedChange={toggleSelectAll}
-                      ariaLabel="Select all leads"
+                      ariaLabel="Select all leads on this page"
                     />
                   </TableHead>
                   <TableHead>Lead</TableHead>
@@ -688,7 +719,7 @@ export function LeadsTableClient({
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {filteredLeads.map((lead) => {
+                {paginatedLeads.map((lead) => {
                   const selected = selectedIds.has(lead.id);
                   const overdue = isFollowupOverdue(
                     lead.next_followup_at,
@@ -833,7 +864,7 @@ export function LeadsTableClient({
 
           {/* Mobile Card List */}
           <div className="space-y-3 md:hidden">
-            {filteredLeads.map((lead) => {
+            {paginatedLeads.map((lead) => {
               const selected = selectedIds.has(lead.id);
               const overdue = isFollowupOverdue(
                 lead.next_followup_at,
@@ -955,6 +986,95 @@ export function LeadsTableClient({
               );
             })}
           </div>
+
+          {/* Pagination Controls */}
+          <Card className="p-3">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground sm:justify-start">
+                <span>
+                  Showing{" "}
+                  <strong className="text-foreground">
+                    {(safePage - 1) * pageSize + 1}
+                  </strong>
+                  –
+                  <strong className="text-foreground">
+                    {Math.min(safePage * pageSize, filteredLeads.length)}
+                  </strong>{" "}
+                  of{" "}
+                  <strong className="text-foreground">
+                    {filteredLeads.length}
+                  </strong>{" "}
+                  leads
+                </span>
+                <div className="flex items-center gap-1.5">
+                  <span>Per page:</span>
+                  <Select
+                    value={String(pageSize)}
+                    onChange={(e) => setPageSize(Number(e.target.value))}
+                    className="h-8 w-20 text-xs"
+                    aria-label="Leads per page"
+                  >
+                    <option value="10">10</option>
+                    <option value="20">20</option>
+                    <option value="50">50</option>
+                  </Select>
+                </div>
+              </div>
+
+              <div className="flex items-center justify-between gap-2 sm:justify-end">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={safePage <= 1}
+                  onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                >
+                  <ChevronLeft className="h-4 w-4" />
+                  Prev
+                </Button>
+                <div className="flex items-center gap-1">
+                  {Array.from({ length: totalPages }, (_, i) => i + 1)
+                    .filter(
+                      (p) =>
+                        p === 1 ||
+                        p === totalPages ||
+                        Math.abs(p - safePage) <= 1
+                    )
+                    .map((page, idx, arr) => {
+                      const prev = arr[idx - 1];
+                      const showEllipsis = prev !== undefined && page - prev > 1;
+                      return (
+                        <React.Fragment key={page}>
+                          {showEllipsis && (
+                            <span className="px-1 text-xs text-muted-foreground">
+                              …
+                            </span>
+                          )}
+                          <Button
+                            size="sm"
+                            variant={page === safePage ? "default" : "ghost"}
+                            className="h-8 w-8 p-0 text-xs"
+                            onClick={() => setCurrentPage(page)}
+                          >
+                            {page}
+                          </Button>
+                        </React.Fragment>
+                      );
+                    })}
+                </div>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={safePage >= totalPages}
+                  onClick={() =>
+                    setCurrentPage((p) => Math.min(totalPages, p + 1))
+                  }
+                >
+                  Next
+                  <ChevronRight className="h-4 w-4" />
+                </Button>
+              </div>
+            </div>
+          </Card>
         </>
       )}
 

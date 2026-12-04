@@ -18,6 +18,7 @@ import {
   Sun,
   Trophy,
   User,
+  UserCheck,
   Users,
 } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -43,6 +44,7 @@ const ROUTES = [
   { href: "/visits", label: "Site Visits", shortcut: "G V", icon: CalendarCheck2 },
   { href: "/deals", label: "Deals & Commissions", shortcut: "G C", icon: BadgeIndianRupee },
   { href: "/tools", label: "Real Estate Calculators", shortcut: "G K", icon: Calculator },
+  { href: "/agents", label: "Sales Agents & Activity", shortcut: "G A", icon: UserCheck },
   { href: "/leaderboard", label: "Agent Leaderboard", shortcut: "G B", icon: Trophy },
   { href: "/import", label: "Import Excel / CSV", shortcut: "", icon: FileSpreadsheet },
   { href: "/meta", label: "Meta Ads & ROI", shortcut: "G M", icon: Megaphone },
@@ -125,6 +127,7 @@ export function CommandPalette({
           v: "/visits",
           c: "/deals",
           k: "/tools",
+          a: "/agents",
           b: "/leaderboard",
           m: "/meta",
           s: "/settings",

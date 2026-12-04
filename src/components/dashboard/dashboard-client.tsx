@@ -25,6 +25,7 @@ import {
   Phone,
   Sparkles,
   TrendingUp,
+  Trophy,
   Users,
 } from "lucide-react";
 import {
@@ -52,7 +53,15 @@ import {
   renderWhatsAppTemplate,
 } from "@/lib/format";
 import { toWhatsAppDigits } from "@/lib/phone";
-import type { LeadWithAgent, MetaCampaignStat } from "@/types/database";
+import { computeAgentLeaderboard } from "@/lib/roi-and-leaderboard";
+import type {
+  Activity,
+  Agent,
+  Deal,
+  LeadWithAgent,
+  MetaCampaignStat,
+  SiteVisit,
+} from "@/types/database";
 
 const PIE_COLORS = ["#6366f1", "#10b981", "#0ea5e9", "#f59e0b"];
 
@@ -60,11 +69,37 @@ export function DashboardClient({
   leads,
   campaignStats,
   defaultWhatsappTemplate,
+  agents = [],
+  activities = [],
+  visits = [],
+  deals = [],
 }: {
   leads: LeadWithAgent[];
   campaignStats: MetaCampaignStat[];
   defaultWhatsappTemplate: string;
+  agents?: Agent[];
+  activities?: Pick<
+    Activity,
+    "lead_id" | "type" | "created_at" | "created_by"
+  >[];
+  visits?: Pick<SiteVisit, "agent_id" | "status" | "scheduled_at">[];
+  deals?: Pick<
+    Deal,
+    "agent_id" | "final_price" | "commission_amount" | "closed_at"
+  >[];
 }) {
+  const topAgents = React.useMemo(
+    () =>
+      computeAgentLeaderboard({
+        agents,
+        leads,
+        activities,
+        visits,
+        deals,
+        period: "month",
+      }).slice(0, 4),
+    [agents, leads, activities, visits, deals]
+  );
   const kpis = React.useMemo(() => computeDashboardKPIs(leads), [leads]);
   const leadsPerDay = React.useMemo(() => computeLeadsPerDay(leads, 14), [leads]);
   const campaignPerf = React.useMemo(
@@ -468,6 +503,89 @@ export function DashboardClient({
           </CardContent>
         </Card>
       </div>
+
+      {/* Best Performing Agents */}
+      {topAgents.length > 0 && (
+        <Card>
+          <CardHeader className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <CardTitle className="flex items-center gap-2 text-base">
+                <Trophy className="h-4 w-4 text-amber-500" />
+                Best Performing Agents (Last 30 Days)
+              </CardTitle>
+              <CardDescription>
+                Top advisors ranked by closed sales, site visits, and call
+                activity
+              </CardDescription>
+            </div>
+            <div className="flex items-center gap-2">
+              <Link href="/agents">
+                <Button variant="outline" size="sm" className="text-xs">
+                  Manage Agents
+                </Button>
+              </Link>
+              <Link href="/leaderboard">
+                <Button variant="ghost" size="sm" className="text-xs">
+                  Full Leaderboard
+                </Button>
+              </Link>
+            </div>
+          </CardHeader>
+          <CardContent>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              {topAgents.map((agent, idx) => (
+                <div
+                  key={agent.agentId}
+                  className={`rounded-xl border p-4 transition-shadow hover:shadow-md ${
+                    idx === 0
+                      ? "border-amber-300 bg-amber-50/50 dark:border-amber-900/60 dark:bg-amber-950/20"
+                      : "bg-muted/20"
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <Badge
+                      variant={idx === 0 ? "default" : "secondary"}
+                      className="font-mono text-[10px]"
+                    >
+                      #{idx + 1} {idx === 0 ? "Top Performer" : ""}
+                    </Badge>
+                    <span className="text-xs font-semibold text-emerald-600 dark:text-emerald-400">
+                      {agent.dealsWon} won
+                    </span>
+                  </div>
+                  <p className="mt-2 truncate text-sm font-bold">
+                    {agent.agentName}
+                  </p>
+                  <p className="text-[11px] text-muted-foreground">
+                    {agent.role}
+                  </p>
+                  <div className="mt-3 grid grid-cols-2 gap-2 border-t pt-2.5 text-xs">
+                    <div>
+                      <p className="text-[10px] text-muted-foreground">
+                        Revenue
+                      </p>
+                      <p className="font-bold">
+                        {formatINRCompact(agent.revenue)}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-[10px] text-muted-foreground">
+                        Commission
+                      </p>
+                      <p className="font-bold text-emerald-600 dark:text-emerald-400">
+                        {formatINRCompact(agent.commission)}
+                      </p>
+                    </div>
+                  </div>
+                  <p className="mt-2 text-[11px] text-muted-foreground">
+                    {agent.calls} calls • {agent.visits} site visits
+                  </p>
+                </div>
+              ))}
+            </div>
+          </CardContent>
+        </Card>
+      )}
     </div>
   );
 }
