@@ -7,9 +7,13 @@ import { toast } from "sonner";
 import { format } from "date-fns";
 import {
   AlertCircle,
+  AlertTriangle,
   ArrowLeft,
   Building2,
+  Calculator,
   CalendarClock,
+  CalendarPlus,
+  Home,
   IndianRupee,
   Loader2,
   Mail,
@@ -44,22 +48,39 @@ import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
-import { SourceBadge, StatusBadge } from "@/components/ui/status-badge";
+import {
+  LeadScoreBadge,
+  SourceBadge,
+  StatusBadge,
+} from "@/components/ui/status-badge";
+import { LeadCalculatorDrawer } from "@/components/tools/lead-calculator-drawer";
+import { ScheduleVisitDialog } from "@/components/visits/schedule-visit-dialog";
+import { CreateDealDialog } from "@/components/deals/create-deal-dialog";
+import { DocumentVault } from "@/components/leads/document-vault";
 import {
   formatBudgetRange,
+  formatINRCompact,
   formatRelativeTime,
   isFollowupOverdue,
   renderWhatsAppTemplate,
 } from "@/lib/format";
 import { formatIndianPhoneDisplay, toWhatsAppDigits } from "@/lib/phone";
+import { findMatchingUnits } from "@/lib/inventory-matcher";
+import {
+  isNoContactIn48Hours,
+  recalculateAndSaveLeadScore,
+} from "@/lib/lead-scoring";
 import { createClient } from "@/lib/supabase/client";
 import {
   LEAD_STATUSES,
   type Activity,
   type ActivityType,
   type Agent,
+  type LeadDocument,
   type LeadStatus,
   type LeadWithAgent,
+  type Project,
+  type UnitWithRelations,
   type WhatsappTemplate,
 } from "@/types/database";
 
@@ -68,6 +89,9 @@ interface LeadDetailClientProps {
   initialActivities: Activity[];
   agents: Agent[];
   templates: WhatsappTemplate[];
+  projects?: Pick<Project, "id" | "name" | "location">[];
+  units?: UnitWithRelations[];
+  initialDocuments?: LeadDocument[];
 }
 
 function toDatetimeLocalValue(iso: string | null | undefined): string {
@@ -99,6 +123,9 @@ export function LeadDetailClient({
   initialActivities,
   agents,
   templates,
+  projects = [],
+  units = [],
+  initialDocuments = [],
 }: LeadDetailClientProps) {
   const router = useRouter();
   const [lead, setLead] = React.useState<LeadWithAgent>(initialLead);
@@ -116,6 +143,9 @@ export function LeadDetailClient({
   const [savingAction, setSavingAction] = React.useState(false);
   const [deleteDialogOpen, setDeleteDialogOpen] = React.useState(false);
   const [deletingLead, setDeletingLead] = React.useState(false);
+  const [calcDrawerOpen, setCalcDrawerOpen] = React.useState(false);
+  const [visitDialogOpen, setVisitDialogOpen] = React.useState(false);
+  const [dealDialogOpen, setDealDialogOpen] = React.useState(false);
 
   const selectedTemplate =
     templates.find((t) => t.id === selectedTemplateId)?.message ||
@@ -135,6 +165,25 @@ export function LeadDetailClient({
   )}?text=${encodeURIComponent(whatsappPreview)}`;
 
   const overdue = isFollowupOverdue(lead.next_followup_at, lead.status);
+  const noContact48h = isNoContactIn48Hours(lead);
+
+  const matchingUnits = React.useMemo(
+    () => findMatchingUnits(lead, units, 4),
+    [lead, units]
+  );
+
+  async function refreshScore() {
+    const supabase = createClient();
+    const res = await recalculateAndSaveLeadScore(supabase, lead.id);
+    if (res) {
+      setLead((prev) => ({
+        ...prev,
+        score: res.score,
+        score_tier: res.tier,
+        last_contacted_at: res.lastContactedAt,
+      }));
+    }
+  }
 
   async function appendActivity(type: ActivityType, content: string) {
     const supabase = createClient();
@@ -155,6 +204,7 @@ export function LeadDetailClient({
 
     if (!error && data) {
       setActivities((prev) => [data as Activity, ...prev]);
+      await refreshScore();
     }
     return { error };
   }
@@ -183,6 +233,10 @@ export function LeadDetailClient({
       `Status changed from ${prevStatus} to ${label}`
     );
     toast.success(`Status updated to ${label}`);
+
+    if (nextStatus === "won") {
+      setDealDialogOpen(true);
+    }
     router.refresh();
   }
 
@@ -282,7 +336,7 @@ export function LeadDetailClient({
         return;
       }
       setNoteText("");
-      toast.success("Activity logged");
+      toast.success("Activity logged & score updated");
       router.refresh();
     } finally {
       setSavingAction(false);
@@ -322,14 +376,29 @@ export function LeadDetailClient({
       return;
     }
     setActivities((prev) => prev.filter((a) => a.id !== activityId));
+    await refreshScore();
     toast.success("Activity deleted");
     router.refresh();
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
+      {/* Overdue / 48h Alert Banner */}
+      {(overdue || noContact48h) && (
+        <div className="flex flex-wrap items-center gap-2.5 rounded-xl border border-red-300 bg-red-50/90 px-4 py-3 text-xs text-red-900 dark:border-red-900/70 dark:bg-red-950/40 dark:text-red-200">
+          <AlertTriangle className="h-4 w-4 shrink-0 text-red-600 dark:text-red-400" />
+          <span className="font-semibold">
+            {overdue && noContact48h
+              ? "Overdue follow-up & no contact in over 48 hours."
+              : overdue
+              ? "Follow-up is overdue — please call or message today."
+              : "No contact logged in the last 48 hours."}
+          </span>
+        </div>
+      )}
+
       {/* Top Breadcrumb & Quick Actions */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
         <div className="space-y-1">
           <Link
             href="/leads"
@@ -338,14 +407,18 @@ export function LeadDetailClient({
             <ArrowLeft className="h-3.5 w-3.5" />
             Back to Leads
           </Link>
-          <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex flex-wrap items-center gap-2">
             <h1 className="text-2xl font-bold tracking-tight">{lead.name}</h1>
             <StatusBadge status={lead.status} />
             <SourceBadge source={lead.source} />
+            <LeadScoreBadge score={lead.score} tier={lead.score_tier} />
+            {noContact48h && (
+              <Badge variant="destructive">No contact in 48h</Badge>
+            )}
             {overdue && (
               <Badge variant="destructive" className="gap-1">
                 <AlertCircle className="h-3 w-3" />
-                Follow-up Overdue
+                Overdue
               </Badge>
             )}
           </div>
@@ -361,10 +434,10 @@ export function LeadDetailClient({
             onClick={() => {
               appendActivity("call", `Initiated phone call to ${lead.phone}`);
             }}
-            className="inline-flex h-10 items-center gap-2 rounded-lg border bg-card px-4 text-sm font-medium shadow-sm transition-colors hover:bg-accent"
+            className="inline-flex h-9 items-center gap-1.5 rounded-lg border bg-card px-3 text-xs font-medium shadow-sm transition-colors hover:bg-accent"
           >
-            <Phone className="h-4 w-4 text-indigo-600 dark:text-indigo-400" />
-            Call Now
+            <Phone className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400" />
+            Call
           </a>
           <a
             href={whatsappUrl}
@@ -378,18 +451,34 @@ export function LeadDetailClient({
                 }"`
               );
             }}
-            className="inline-flex h-10 items-center gap-2 rounded-lg bg-emerald-600 px-4 text-sm font-medium text-white shadow-sm transition-colors hover:bg-emerald-700"
+            className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-emerald-600 px-3 text-xs font-medium text-white shadow-sm transition-colors hover:bg-emerald-700"
           >
-            <MessageCircle className="h-4 w-4" />
+            <MessageCircle className="h-3.5 w-3.5" />
             WhatsApp
           </a>
           <Button
+            size="sm"
             variant="outline"
-            size="default"
-            className="h-10 border-red-200 text-red-600 hover:bg-red-50 hover:text-red-700 dark:border-red-900/60 dark:text-red-400 dark:hover:bg-red-950/40"
+            onClick={() => setVisitDialogOpen(true)}
+          >
+            <CalendarPlus className="h-3.5 w-3.5 text-amber-600" />
+            Schedule Visit
+          </Button>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => setCalcDrawerOpen(true)}
+          >
+            <Calculator className="h-3.5 w-3.5 text-indigo-600" />
+            EMI & Cost Sheet
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            className="border-red-200 text-red-600 hover:bg-red-50 hover:text-red-700 dark:border-red-900/60 dark:text-red-400 dark:hover:bg-red-950/40"
             onClick={() => setDeleteDialogOpen(true)}
           >
-            <Trash2 className="h-4 w-4" />
+            <Trash2 className="h-3.5 w-3.5" />
             Delete
           </Button>
         </div>
@@ -437,7 +526,10 @@ export function LeadDetailClient({
                 </Select>
               </div>
 
-              <form onSubmit={handleSaveFollowup} className="space-y-2 border-t pt-4">
+              <form
+                onSubmit={handleSaveFollowup}
+                className="space-y-2 border-t pt-4"
+              >
                 <Label className="flex items-center gap-1.5">
                   <CalendarClock className="h-3.5 w-3.5 text-muted-foreground" />
                   Next Follow-up
@@ -623,8 +715,98 @@ export function LeadDetailClient({
           </Card>
         </div>
 
-        {/* Right Column: Add Activity + Timeline */}
-        <div className="space-y-5 lg:col-span-2">
+        {/* Right Column: Matching Units, Log Activity, Timeline, Document Vault */}
+        <div className="min-w-0 space-y-5 lg:col-span-2">
+          {/* Matching Inventory Units */}
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between pb-3">
+              <div>
+                <CardTitle className="flex items-center gap-2 text-base">
+                  <Home className="h-4 w-4 text-indigo-600" />
+                  Matching Inventory Units ({matchingUnits.length})
+                </CardTitle>
+                <CardDescription>
+                  Available units matched by budget, BHK & project preference
+                </CardDescription>
+              </div>
+              <Link href="/inventory">
+                <Button variant="ghost" size="sm" className="text-xs">
+                  View Inventory
+                </Button>
+              </Link>
+            </CardHeader>
+            <CardContent>
+              {matchingUnits.length === 0 ? (
+                <p className="py-4 text-center text-xs text-muted-foreground">
+                  No matching available units found for this lead&apos;s
+                  criteria.
+                </p>
+              ) : (
+                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                  {matchingUnits.map(({ unit, reasons }) => {
+                    const shareText = encodeURIComponent(
+                      `Hi ${lead.name}, here is a matching ${unit.bhk} residence at ${unit.project?.name} (${unit.project?.location}):\n• Unit: ${unit.unit_no} (${unit.tower?.name}, Floor ${unit.floor})\n• Carpet Area: ${unit.carpet_area} sq.ft (${unit.facing} facing)\n• Price: ${formatINRCompact(
+                        unit.price
+                      )}\nWould you like me to share the floor plan or book a site visit?`
+                    );
+                    return (
+                      <div
+                        key={unit.id}
+                        className="flex flex-col justify-between gap-2 rounded-xl border bg-muted/20 p-3"
+                      >
+                        <div>
+                          <div className="flex items-center justify-between gap-2">
+                            <Link
+                              href={`/inventory/${unit.id}`}
+                              className="font-semibold hover:text-indigo-600"
+                            >
+                              {unit.project?.name} • {unit.unit_no}
+                            </Link>
+                            <span className="font-bold text-indigo-600 dark:text-indigo-400">
+                              {formatINRCompact(unit.price)}
+                            </span>
+                          </div>
+                          <p className="mt-0.5 text-xs text-muted-foreground">
+                            {unit.bhk} • {unit.carpet_area} sq.ft • Floor{" "}
+                            {unit.floor} • {unit.facing}
+                          </p>
+                          <div className="mt-1.5 flex flex-wrap gap-1">
+                            {reasons.map((r) => (
+                              <Badge
+                                key={r}
+                                variant="secondary"
+                                className="px-1.5 py-0 text-[10px]"
+                              >
+                                {r}
+                              </Badge>
+                            ))}
+                          </div>
+                        </div>
+                        <a
+                          href={`https://wa.me/${toWhatsAppDigits(
+                            lead.phone
+                          )}?text=${shareText}`}
+                          target="_blank"
+                          rel="noreferrer"
+                          onClick={() =>
+                            appendActivity(
+                              "whatsapp",
+                              `Shared unit ${unit.unit_no} (${unit.project?.name}) on WhatsApp`
+                            )
+                          }
+                          className="inline-flex h-8 items-center justify-center gap-1.5 rounded-lg bg-emerald-600 px-3 text-xs font-medium text-white hover:bg-emerald-700"
+                        >
+                          <MessageCircle className="h-3.5 w-3.5" />
+                          Share on WhatsApp
+                        </a>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+
           <Card>
             <CardHeader>
               <CardTitle className="text-base">Log Activity / Add Note</CardTitle>
@@ -659,7 +841,10 @@ export function LeadDetailClient({
                   required
                 />
                 <div className="flex justify-end">
-                  <Button type="submit" disabled={savingAction || !noteText.trim()}>
+                  <Button
+                    type="submit"
+                    disabled={savingAction || !noteText.trim()}
+                  >
                     {savingAction ? (
                       <Loader2 className="h-4 w-4 animate-spin" />
                     ) : (
@@ -732,8 +917,42 @@ export function LeadDetailClient({
               )}
             </CardContent>
           </Card>
+
+          <DocumentVault
+            leadId={lead.id}
+            initialDocuments={initialDocuments}
+          />
         </div>
       </div>
+
+      {/* Drawers & Modals */}
+      <LeadCalculatorDrawer
+        open={calcDrawerOpen}
+        onClose={() => setCalcDrawerOpen(false)}
+        leadName={lead.name}
+        leadPhone={lead.phone}
+        projectInterest={lead.project_interest}
+        budgetMax={lead.budget_max}
+        budgetMin={lead.budget_min}
+      />
+
+      <ScheduleVisitDialog
+        open={visitDialogOpen}
+        onOpenChange={setVisitDialogOpen}
+        fixedLeadId={lead.id}
+        fixedLeadName={lead.name}
+        projects={projects}
+        units={units}
+        agents={agents}
+      />
+
+      <CreateDealDialog
+        open={dealDialogOpen}
+        onOpenChange={setDealDialogOpen}
+        fixedLead={lead}
+        units={units}
+        agents={agents}
+      />
 
       <Dialog
         open={deleteDialogOpen}

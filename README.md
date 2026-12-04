@@ -1,48 +1,47 @@
-# PropFlow CRM — Real Estate Lead & Meta Ads CRM
+# PropFlow CRM — Real Estate Lead, Inventory & Meta Ads Suite
 
-A production-ready, mobile-first Real Estate Lead CRM built with **Next.js 14 (App Router, TypeScript)**, **Tailwind CSS**, **shadcn/ui-style components**, **Recharts**, **dnd-kit**, and **Supabase (Postgres + Auth + Realtime)**. Designed for Indian real estate teams (Mumbai micro-markets, Lakhs/Crores budget formatting, `+91XXXXXXXXXX` phone normalization, and one-tap Call / WhatsApp outreach).
-
----
-
-## Features
-
-- **Supabase Auth + Row Level Security (RLS)**: Email/password login (`/login`), session-refresh middleware, and RLS enabled on every Postgres table.
-- **Analytics Dashboard (`/dashboard`)**: KPI cards (Total Leads, Today's Leads, Site Visits, Deals Won, Conversion %), 14-day Leads/Day line chart, Campaign Leads & CPL bar chart, Source distribution donut chart, and an actionable "Follow-ups Due Today" list.
-- **Leads Directory (`/leads`)**: Search across name/phone/project/location/campaign, multi-faceted filters (status, source, agent, campaign, date), bulk agent assignment, bulk status updates, CSV export, and responsive mobile lead cards.
-- **Drag-and-Drop Pipeline (`/pipeline`)**: Kanban board across all 6 stages (`new`, `contacted`, `site_visit`, `negotiation`, `won`, `lost`) with `@dnd-kit` pointer + touch support, overdue badges, and automatic activity logging.
-- **Lead Detail & Activity Timeline (`/leads/[id]`)**: Full activity timeline, log call/WhatsApp/visit/notes, follow-up scheduler with quick presets, one-click Call (`tel:`), and WhatsApp (`wa.me`) prefilled from customizable templates.
-- **Excel / CSV Import (`/import`)**: Drag-and-drop `.xlsx`/`.csv` upload, downloadable sample `.xlsx`, smart column auto-mapping, live `+91XXXXXXXXXX` validation preview, duplicate detection (`Skip` or `Update` by phone), and import summary.
-- **Meta Lead Ads & Marketing Insights (`/meta`)**:
-  - Real-time webhook (`GET/POST /api/meta/webhook`) for instant `leadgen` capture with Graph API field mapping, phone upsert, and **Supabase Realtime** toast + chime alerts.
-  - 30-day Marketing API insights sync (`POST /api/meta/sync`) tracking per-campaign Spend, Leads, and Cost Per Lead (CPL).
-  - Page tokens are encrypted at rest with AES-256-GCM.
-- **Team & Templates Settings (`/settings`)**: Manage sales agents and prefilled WhatsApp message templates (`{{name}}`, `{{project}}`, `{{bhk}}`, `{{location}}`, `{{agent}}`).
+A production-ready, mobile-first Real Estate CRM built with **Next.js 14 (App Router, TypeScript)**, **Tailwind CSS**, **shadcn/ui-style components**, **Recharts**, **jsPDF**, **dnd-kit**, **SheetJS (`xlsx`)**, and **Supabase (Postgres + Auth + Realtime + Storage)**. Tailored for Indian real estate teams (Mumbai micro-markets, Lakhs/Crores formatting, `+91XXXXXXXXXX` phone normalization, Maharashtra Stamp Duty/GST defaults, and WhatsApp outreach).
 
 ---
 
-## Tech Stack
+## Core & Extended Modules
 
-- **Framework**: Next.js 14.2 (App Router, TypeScript)
-- **Styling & UI**: Tailwind CSS, `next-themes` dark/light mode, Lucide icons, Sonner toasts
-- **Database, Auth & Realtime**: Supabase (`@supabase/supabase-js`, `@supabase/ssr`)
-- **Charts & Drag-and-Drop**: Recharts, `@dnd-kit/core`
-- **Spreadsheets**: SheetJS (`xlsx`)
+1. **Today's Digest & Alerts (`/today`)**: Follow-ups due today & overdue, red **"No contact in 48h"** alerts, Hot leads, and new Meta leads since yesterday.
+2. **Analytics Dashboard (`/dashboard`)**: KPI cards, 14-day Leads/Day line chart, Campaign Leads & CPL bar chart, Source donut chart, and due follow-ups.
+3. **Leads Directory (`/leads`) & Detail (`/leads/[id]`)**: Search, multi-faceted filters, bulk assign/status/delete, CSV & `.xlsx` Excel export, activity timeline, one-click Call (`tel:`) & WhatsApp templates, **Matching Inventory Units**, **EMI & Cost Sheet side drawer**, **Lead Score (0–100 Hot/Warm/Cold)**, and **Document Vault**.
+4. **Kanban Pipeline (`/pipeline`)**: Drag-and-drop across all 6 stages (`new`, `contacted`, `site_visit`, `negotiation`, `won`, `lost`), Hot/Warm/Cold + 48h badges, and automatic **Won → Create Deal** prompt.
+5. **Financial Calculators (`/tools`)**:
+   - **EMI Calculator** (Recharts pie chart + yearly amortization table)
+   - **Loan Eligibility** (income, existing EMIs, FOIR, 80% LTV property price)
+   - **Stamp Duty + Registration + GST** (Maharashtra defaults, editable rates)
+   - **Cost Sheet Generator** (carpet area, floor rise, parking, PLC, taxes → **Export Branded PDF Quotation**)
+   - **Area Converter** (carpet / built-up / super built-up, sq ft ↔ sq m)
+   - **Rent vs Buy + ROI** (rental yield + 5/10-year net worth projection chart)
+   - **Prepayment Calculator** (interest saved & months reduced)
+   - All calculators include a one-click **"Share on WhatsApp"** button.
+6. **Inventory Stacking Grid (`/inventory` & `/inventory/[id]`)**: Projects, Towers, and colour-coded Units (`available` / `hold` / `sold`), plus automatic **Matching Units** on `/leads/[id]`.
+7. **Site Visit Scheduler (`/visits`)**: Week/Month calendar view, assign agent & unit, mark `scheduled` / `done` / `no-show`, WhatsApp Confirmation & Reminder links.
+8. **Deals & Commissions (`/deals`)**: Track closed property sales, brokerage %, and 4 payment milestones (`token`, `booking`, `agreement`, `registration`) with Received vs Pending totals.
+9. **Meta Lead Ads & ROI Dashboard (`/meta`)**:
+   - Real-time webhook (`GET/POST /api/meta/webhook`) + Supabase Realtime toast & audio chime.
+   - 30-day Marketing API sync (`POST /api/meta/sync`) with **Spend, Leads, CPL, Site Visits, Bookings, Cost Per Visit, Cost Per Booking**, and Best/Worst campaign highlights.
+10. **Agent Leaderboard (`/leaderboard`)**: Weekly & monthly rankings by calls, site visits, deals won, closed revenue, and commission.
+11. **Public Project Enquiry (`/enquiry/[project-slug]`)**: Branded public capture page with `+91` phone validation, hidden honeypot field, and IP rate limiting (`POST /api/enquiry`), saving leads with `source: 'Website'`.
+12. **Document Vault**: Private KYC, payment receipts, and agreement uploads per lead via Supabase Storage (`lead-documents` bucket) with signed-URL preview & download.
+13. **Excel Import (`/import`) & Full CRM Export**: `.xlsx`/`.csv` column mapper + multi-sheet `.xlsx` export on `/leads`, `/meta`, and `/settings`.
+14. **Polish**: Dark mode, **English / Hindi (`EN / हिं`)** UI toggle, installable **PWA** (`manifest.webmanifest` + `sw.js`), **Command Palette (`Ctrl+K`)**, and keyboard shortcuts (`?` for help).
 
 ---
 
 ## 1. Local Setup
-
-### Prerequisites
-- Node.js 18+ (tested on Node 24)
-- A [Supabase](https://supabase.com) project
 
 ### Install Dependencies
 ```bash
 npm install
 ```
 
-### Configure Environment Variables
-Copy `.env.example` to `.env.local` (or update the generated `.env.local`) with your keys:
+### Environment Variables (`.env.local`)
+Copy `.env.example` to `.env.local`:
 
 ```env
 NEXT_PUBLIC_SUPABASE_URL=https://your-project-ref.supabase.co
@@ -57,36 +56,34 @@ META_ENCRYPTION_KEY=replace-with-a-32-plus-char-random-secret
 NEXT_PUBLIC_APP_URL=http://localhost:3000
 ```
 
-| Variable | Purpose |
-| --- | --- |
-| `NEXT_PUBLIC_SUPABASE_URL` | Your Supabase project URL |
-| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Public anon key used by browser & SSR client |
-| `SUPABASE_SERVICE_ROLE_KEY` | Server-only key used by `/api/meta/webhook`, `/api/meta/sync`, and `scripts/seed.ts` |
-| `META_WEBHOOK_VERIFY_TOKEN` | Secret string you enter in the Meta App Webhook configuration |
-| `META_APP_SECRET` | Meta App Secret for verifying `X-Hub-Signature-256` on webhook POSTs (optional locally, recommended in production) |
-| `META_ENCRYPTION_KEY` | Passphrase used to derive an AES-256-GCM key for encrypting Meta Page tokens in `meta_accounts` |
+### Run SQL Migrations in Supabase
+Open your Supabase Dashboard → **SQL Editor** and run in order:
+1. [`supabase/migrations/001_init.sql`](./supabase/migrations/001_init.sql) — Core CRM tables (`agents`, `leads`, `activities`, `meta_accounts`, `meta_campaign_stats`, `whatsapp_templates`), RLS, Realtime, and role grants.
+2. [`supabase/migrations/002_crm_extensions.sql`](./supabase/migrations/002_crm_extensions.sql) — Lead scoring columns, `projects`, `towers`, `units`, `site_visits`, `deals`, `deal_milestones`, `lead_documents`, private `lead-documents` Storage bucket, and RLS/grants.
 
-### Run the SQL Migration
-1. Open your Supabase Dashboard → **SQL Editor**.
-2. Paste and execute [`supabase/migrations/001_init.sql`](./supabase/migrations/001_init.sql).
-   - Creates `agents`, `leads`, `activities`, `meta_accounts`, `meta_campaign_stats`, and `whatsapp_templates`.
-   - Enables Row Level Security (RLS) on all tables.
-   - Adds `leads` and `activities` to the `supabase_realtime` publication.
-   - Inserts 4 default WhatsApp templates.
-
-### Seed 40 Demo Mumbai Leads
+### Seed Demo Data
 ```bash
 npm run seed
 ```
-This populates 4 sales agents, 40 realistic Mumbai real estate leads (Worli, Bandra West, Powai, Juhu, Lower Parel, Thane West, etc.), activity logs, and 14 days of Meta campaign stats.
+Seeds 4 Mumbai sales agents, 40 Mumbai real estate leads (with recalculated Hot/Warm/Cold scores), 90+ activities, 4 Mumbai projects, 8 towers, **60 inventory units**, **12 site visits**, **5 closed deals with milestones**, and 14 days of Meta campaign stats.
 
 ### Run Development Server
 ```bash
 npm run dev
 ```
-Open `http://localhost:3000/login`, create an account (or sign in via Supabase Auth), and explore `/dashboard`.
+Open `http://localhost:3000/login`. Public enquiry pages are live at `/enquiry/lodha-park`, `/enquiry/hiranandani-gardens`, `/enquiry/oberoi-esquire`, and `/enquiry/raymond-ten-x`.
 
-### Run Tests & Build Checks
+---
+
+## 2. Keyboard Shortcuts
+- `Ctrl + K` (or `Cmd + K`): Open Command Palette to search leads or jump to any page
+- `N`: Quick Add New Lead
+- `?`: View all shortcuts
+- `G` then `T / D / L / P / I / V / C / K / B / M / S`: Jump to Today, Dashboard, Leads, Pipeline, Inventory, Visits, Deals, Calculators (`/tools`), Leaderboard, Meta, or Settings
+
+---
+
+## 3. Verification Commands
 ```bash
 npm test
 npm run typecheck
@@ -96,53 +93,8 @@ npm run build
 
 ---
 
-## 2. Meta Lead Ads Integration Guide
-
-### Step 1: Create a Meta Developer App
-1. Go to [Meta for Developers](https://developers.facebook.com/) → **My Apps** → **Create App**.
-2. Choose **Business** type and link your Meta Business Portfolio.
-3. Under **Add products to your app**, add **Webhooks** and **Facebook Login for Business** (or Marketing API).
-4. Copy your **App Secret** from **App Settings → Basic** into `META_APP_SECRET`.
-
-### Step 2: Generate a Page Access Token & Permissions
-In **Graph API Explorer** or via a Business **System User** (recommended for production so tokens never expire):
-Grant these permissions:
-- `leads_retrieval`
-- `pages_manage_metadata`
-- `pages_read_engagement`
-- `ads_read` (required for `/api/meta/sync` campaign spend & insights)
-
-Then open `/meta` in PropFlow CRM and enter:
-- **Account Label** (e.g., `Mumbai Luxury Page`)
-- **Facebook Page ID**
-- **Ad Account ID** (e.g., `act_1234567890`)
-- **Page / System User Access Token**
-
-### Step 3: Configure Webhook & Subscribe Page to `leadgen`
-1. Ensure your app is publicly reachable (deploy to Vercel, or use `ngrok http 3000` locally).
-2. In Meta App Dashboard → **Webhooks** → select **Page** object → **Subscribe to this object**:
-   - **Callback URL**: `https://your-domain.com/api/meta/webhook`
-   - **Verify Token**: the exact value of `META_WEBHOOK_VERIFY_TOKEN` in `.env.local` / Vercel.
-3. Subscribe to the **`leadgen`** webhook field.
-4. Subscribe your Facebook Page to your Meta App via Graph API (`POST /{page-id}/subscribed_apps?subscribed_fields=leadgen&access_token={page-token}`).
-
-### Step 4: Test with Meta's Lead Ads Testing Tool
-1. Open the [Meta Lead Ads Testing Tool](https://developers.facebook.com/tools/lead-ads-testing/).
-2. Select your connected **Page** and a **Lead Form** (make sure the form includes a valid Indian phone number like `+919820123456` if testing live).
-3. Click **Create Lead** (or **Preview Form** → submit).
-4. Meta sends a `POST` to `/api/meta/webhook`:
-   - The webhook verifies `X-Hub-Signature-256`.
-   - Fetches full lead details from Graph API `/{leadgen_id}`.
-   - Normalizes the phone to `+91XXXXXXXXXX` and upserts into `leads`.
-   - Inserts `"Lead received from Meta"` into `activities`.
-   - Any open PropFlow CRM browser tab immediately receives the **Supabase Realtime** event and plays an alert chime + toast notification.
-
----
-
-## 3. Deploy to Vercel
-
-1. Push this repository to GitHub / GitLab / Bitbucket.
-2. Import the project in [Vercel](https://vercel.com/new).
-3. Add all environment variables from `.env.example` in **Project Settings → Environment Variables**.
-4. Set `NEXT_PUBLIC_APP_URL` to your `https://<your-app>.vercel.app` domain.
-5. Deploy! Vercel automatically builds Next.js 14 App Router and exposes `/api/meta/webhook` over HTTPS.
+## 4. Meta Lead Ads & Vercel Deployment
+1. In [Meta for Developers](https://developers.facebook.com/), create a Business App, add **Webhooks** (Page → `leadgen`), set Callback URL to `https://your-domain.vercel.app/api/meta/webhook` and Verify Token to `META_WEBHOOK_VERIFY_TOKEN`.
+2. Connect your Page ID, Ad Account ID, and long-lived Page/System User token (`leads_retrieval`, `pages_manage_metadata`, `ads_read`) under `/meta`.
+3. Test lead ingestion using the [Meta Lead Ads Testing Tool](https://developers.facebook.com/tools/lead-ads-testing/).
+4. Deploy to [Vercel](https://vercel.com/new) with all `.env.local` keys configured in Project Environment Variables.

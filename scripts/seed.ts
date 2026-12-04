@@ -11,6 +11,7 @@ import fs from "fs";
 import path from "path";
 import { createClient } from "@supabase/supabase-js";
 import { encryptSecret } from "../src/lib/crypto";
+import { recalculateAndSaveLeadScore } from "../src/lib/lead-scoring";
 
 // Load .env.local if running directly with tsx
 function loadEnvLocal() {
@@ -993,6 +994,285 @@ async function seed() {
 
     if (statsErr) throw statsErr;
     console.log(`Upserted ${statsRows.length} Meta campaign stat rows.`);
+  }
+
+  // 5. Seed 4 Demo Projects, 8 Towers, and 60 Inventory Units
+  const DEMO_PROJECTS = [
+    {
+      name: "Lodha Park Trump Tower",
+      slug: "lodha-park",
+      location: "Worli, South Mumbai",
+      rera_number: "P51900001339",
+      possession_date: "Ready to Move",
+      description:
+        "Iconic sea-facing luxury residences overlooking the Worli skyline with private elevator lobbies and 7-acre podium park.",
+      amenities: [
+        "7-Acre Private Park",
+        "Infinity Edge Pool",
+        "Private Concierge",
+        "Multi-tier Security",
+      ],
+      basePrice: 42000000,
+      bhks: ["3 BHK", "4 BHK"],
+    },
+    {
+      name: "Hiranandani Gardens Highland",
+      slug: "hiranandani-gardens",
+      location: "Powai, Mumbai",
+      rera_number: "P51800002491",
+      possession_date: "Dec 2026",
+      description:
+        "Neo-classical lakeview homes nestled in Powai's premier integrated township with walkable schools, hospital, and high-street retail.",
+      amenities: [
+        "Powai Lake View",
+        "Olympic Clubhouse",
+        "EV Charging",
+        "Jogging Track",
+      ],
+      basePrice: 18500000,
+      bhks: ["2 BHK", "3 BHK"],
+    },
+    {
+      name: "Oberoi Esquire",
+      slug: "oberoi-esquire",
+      location: "Goregaon East, Mumbai",
+      rera_number: "P51800005229",
+      possession_date: "Ready with OC",
+      description:
+        "Expansive 3 BHK residences in Oberoi Garden City with Western Express Highway connectivity and Aarey greens.",
+      amenities: [
+        "OC Received",
+        "Squash & Tennis Courts",
+        "Banquet Lawn",
+        "Metro Access",
+      ],
+      basePrice: 31000000,
+      bhks: ["2 BHK", "3 BHK"],
+    },
+    {
+      name: "Raymond Ten X Habitat",
+      slug: "raymond-ten-x",
+      location: "Thane West, MMR",
+      rera_number: "P51700019265",
+      possession_date: "Jun 2027",
+      description:
+        "Smart 1 & 2 BHK lifestyle homes across 14 acres in Thane West with 40+ curated wellness and co-working amenities.",
+      amenities: [
+        "Smart Home Automation",
+        "Co-working Lounge",
+        "5-Acre Central Park",
+        "Kids Play Zone",
+      ],
+      basePrice: 8500000,
+      bhks: ["1 BHK", "2 BHK"],
+    },
+  ];
+
+  const { data: upsertedProjects, error: projErr } = await supabase
+    .from("projects")
+    .upsert(
+      DEMO_PROJECTS.map((p) => ({
+        name: p.name,
+        slug: p.slug,
+        location: p.location,
+        rera_number: p.rera_number,
+        possession_date: p.possession_date,
+        description: p.description,
+        amenities: p.amenities,
+      })),
+      { onConflict: "slug" }
+    )
+    .select("*");
+
+  if (projErr) throw projErr;
+  const projects = upsertedProjects || [];
+  console.log(`Upserted ${projects.length} projects.`);
+
+  const towerRows: Record<string, unknown>[] = [];
+  for (const proj of projects) {
+    towerRows.push(
+      { project_id: proj.id, name: "Tower A", total_floors: 32 },
+      { project_id: proj.id, name: "Tower B", total_floors: 28 }
+    );
+  }
+
+  const { data: upsertedTowers, error: towerErr } = await supabase
+    .from("towers")
+    .upsert(towerRows, { onConflict: "project_id,name" })
+    .select("*");
+
+  if (towerErr) throw towerErr;
+  const towers = upsertedTowers || [];
+
+  // Create 60 units across 4 projects (15 units per project: 8 in Tower A, 7 in Tower B)
+  const facings = ["East", "West", "Sea View", "Garden View", "North"];
+  const unitRows: Record<string, unknown>[] = [];
+  let unitCounter = 0;
+
+  for (const proj of projects) {
+    const spec = DEMO_PROJECTS.find((p) => p.slug === proj.slug)!;
+    const projTowers = towers.filter((t) => t.project_id === proj.id);
+
+    for (let i = 0; i < 15; i++) {
+      const tower = projTowers[i < 8 ? 0 : 1];
+      if (!tower) continue;
+      const prefix = tower.name.endsWith("A") ? "A" : "B";
+      const floor = 5 + (i % 8) * 3;
+      const unitIndexOnFloor = (i % 4) + 1;
+      const unitNo = `${prefix}-${floor}0${unitIndexOnFloor}`;
+      const bhk = spec.bhks[i % spec.bhks.length];
+      const carpet =
+        bhk === "1 BHK"
+          ? 485
+          : bhk === "2 BHK"
+          ? 760 + (i % 3) * 45
+          : bhk === "3 BHK"
+          ? 1120 + (i % 3) * 80
+          : 1680;
+      const price = Math.round(
+        spec.basePrice * (1 + (i % 5) * 0.08 + (bhk === "4 BHK" ? 0.25 : 0))
+      );
+      const status =
+        unitCounter % 6 === 0
+          ? "sold"
+          : unitCounter % 5 === 0
+          ? "hold"
+          : "available";
+      unitCounter++;
+
+      unitRows.push({
+        project_id: proj.id,
+        tower_id: tower.id,
+        unit_no: unitNo,
+        floor,
+        bhk,
+        carpet_area: carpet,
+        builtup_area: Math.round(carpet * 1.15),
+        super_builtup_area: Math.round(carpet * 1.3),
+        price,
+        facing: facings[i % facings.length],
+        status,
+      });
+    }
+  }
+
+  const { data: upsertedUnits, error: unitErr } = await supabase
+    .from("units")
+    .upsert(unitRows, { onConflict: "tower_id,unit_no" })
+    .select("*");
+
+  if (unitErr) throw unitErr;
+  const units = upsertedUnits || [];
+  console.log(`Upserted ${units.length} inventory units.`);
+
+  // 6. Seed 12 Site Visits (only if site_visits table is currently empty)
+  const { count: existingVisitsCount } = await supabase
+    .from("site_visits")
+    .select("*", { count: "exact", head: true });
+
+  if ((existingVisitsCount ?? 0) === 0 && upsertedLeads && upsertedLeads.length > 0) {
+    const visitLeads = upsertedLeads.slice(0, 12);
+    const visitRows = visitLeads.map((lead, idx) => {
+      const proj = projects[idx % projects.length];
+      const projUnit = units.find((u) => u.project_id === proj?.id);
+      const agent = agents[idx % agents.length];
+      const offsetDays = (idx % 7) - 2; // spans past 2 days through next 4 days
+      const scheduled = new Date(now + offsetDays * 86_400_000);
+      scheduled.setHours(11 + (idx % 5), 0, 0, 0);
+
+      const status =
+        offsetDays < 0 ? (idx % 4 === 0 ? "no-show" : "done") : "scheduled";
+
+      return {
+        lead_id: lead.id,
+        project_id: proj?.id ?? null,
+        unit_id: projUnit?.id ?? null,
+        agent_id: agent?.id ?? null,
+        scheduled_at: scheduled.toISOString(),
+        status,
+        notes:
+          status === "done"
+            ? "Walked through sample flat and clubhouse amenities."
+            : "Confirmed slot via WhatsApp; arrange welcome kit.",
+      };
+    });
+
+    const { error: visitErr } = await supabase
+      .from("site_visits")
+      .insert(visitRows);
+    if (visitErr) throw visitErr;
+    console.log(`Inserted ${visitRows.length} demo site visits.`);
+  }
+
+  // 7. Seed 5 Deals & Payment Milestones (linked to Won leads)
+  const { count: existingDealsCount } = await supabase
+    .from("deals")
+    .select("*", { count: "exact", head: true });
+
+  if ((existingDealsCount ?? 0) === 0 && upsertedLeads) {
+    const wonLeads = upsertedLeads.filter((l) => l.status === "won").slice(0, 5);
+    const soldUnits = units.filter((u) => u.status === "sold");
+    let createdDeals = 0;
+
+    for (let i = 0; i < wonLeads.length; i++) {
+      const lead = wonLeads[i];
+      const unit = soldUnits[i] || units[i];
+      const proj = projects.find((p) => p.id === unit?.project_id) || projects[0];
+      const agent = agents[i % agents.length];
+      const finalPrice = unit?.price || 24000000;
+      const commissionPct = 2.0;
+      const commissionAmount = Math.round((finalPrice * commissionPct) / 100);
+      const closedDate = new Date(now - (i + 2) * 86_400_000)
+        .toISOString()
+        .slice(0, 10);
+
+      const { data: deal, error: dErr } = await supabase
+        .from("deals")
+        .insert({
+          lead_id: lead.id,
+          unit_id: unit?.id ?? null,
+          agent_id: agent?.id ?? null,
+          project_name: proj?.name || "Mumbai Luxury Project",
+          final_price: finalPrice,
+          commission_pct: commissionPct,
+          commission_amount: commissionAmount,
+          closed_at: closedDate,
+        })
+        .select("id")
+        .single();
+
+      if (dErr || !deal) throw dErr;
+      createdDeals++;
+
+      const milestoneSpecs = [
+        { name: "token", pct: 5, offset: 0, received: true },
+        { name: "booking", pct: 15, offset: 10, received: i < 3 },
+        { name: "agreement", pct: 50, offset: 30, received: i < 1 },
+        { name: "registration", pct: 30, offset: 60, received: false },
+      ];
+
+      await supabase.from("deal_milestones").insert(
+        milestoneSpecs.map((ms) => ({
+          deal_id: deal.id,
+          name: ms.name,
+          amount: Math.round((finalPrice * ms.pct) / 100),
+          due_date: new Date(now + ms.offset * 86_400_000)
+            .toISOString()
+            .slice(0, 10),
+          is_received: ms.received,
+          received_at: ms.received ? new Date().toISOString() : null,
+        }))
+      );
+    }
+    console.log(`Inserted ${createdDeals} demo deals with payment milestones.`);
+  }
+
+  // 8. Recalculate Lead Scores (0-100 Hot/Warm/Cold) for all leads
+  if (upsertedLeads) {
+    for (const lead of upsertedLeads) {
+      await recalculateAndSaveLeadScore(supabase, lead.id);
+    }
+    console.log(`Recalculated scores for ${upsertedLeads.length} leads.`);
   }
 
   console.log("Seed completed successfully!");

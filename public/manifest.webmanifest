@@ -1,0 +1,18 @@
+{
+  "name": "PropFlow Real Estate CRM",
+  "short_name": "PropFlow CRM",
+  "description": "Mobile-first Real Estate Lead, Inventory, Site Visit & Meta Ads CRM",
+  "start_url": "/today",
+  "display": "standalone",
+  "background_color": "#0b1120",
+  "theme_color": "#4f46e5",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

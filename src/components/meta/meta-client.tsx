@@ -39,16 +39,29 @@ import {
   buildMetaCampaignsWorkbook,
   downloadWorkbookInBrowser,
 } from "@/lib/export-excel";
-import type { MetaAccount, MetaCampaignStat } from "@/types/database";
+import { computeMetaCampaignRoi } from "@/lib/roi-and-leaderboard";
+import type {
+  Deal,
+  Lead,
+  MetaAccount,
+  MetaCampaignStat,
+  SiteVisit,
+} from "@/types/database";
 
 interface MetaClientProps {
   initialAccounts: MetaAccount[];
   initialStats: MetaCampaignStat[];
+  leads?: Pick<Lead, "id" | "campaign_name" | "status">[];
+  visits?: Pick<SiteVisit, "lead_id" | "status">[];
+  deals?: Pick<Deal, "lead_id">[];
 }
 
 export function MetaClient({
   initialAccounts,
   initialStats,
+  leads = [],
+  visits = [],
+  deals = [],
 }: MetaClientProps) {
   const router = useRouter();
   const [accounts, setAccounts] = React.useState<MetaAccount[]>(initialAccounts);
@@ -73,24 +86,17 @@ export function MetaClient({
     }
   }, []);
 
-  const campaignSummary = React.useMemo(() => {
-    const map = new Map<
-      string,
-      { campaign_id: string; campaign_name: string; spend: number; leads: number }
-    >();
-    for (const s of stats) {
-      const existing = map.get(s.campaign_id) || {
-        campaign_id: s.campaign_id,
-        campaign_name: s.campaign_name,
-        spend: 0,
-        leads: 0,
-      };
-      existing.spend += Number(s.spend || 0);
-      existing.leads += Number(s.leads_count || 0);
-      map.set(s.campaign_id, existing);
-    }
-    return Array.from(map.values()).sort((a, b) => b.spend - a.spend);
-  }, [stats]);
+  const roi = React.useMemo(
+    () => computeMetaCampaignRoi({ stats, leads, visits, deals }),
+    [stats, leads, visits, deals]
+  );
+
+  const campaignSummary = roi.rows.map((r) => ({
+    campaign_id: r.campaignId,
+    campaign_name: r.campaignName,
+    spend: r.spend,
+    leads: r.leads,
+  }));
 
   const totalSpend = campaignSummary.reduce((sum, c) => sum + c.spend, 0);
   const totalLeads = campaignSummary.reduce((sum, c) => sum + c.leads, 0);
@@ -365,15 +371,16 @@ export function MetaClient({
         </Card>
       </div>
 
-      {/* Per-Campaign Spend / Leads / CPL Table */}
-      <Card>
+      {/* Per-Campaign ROI Table */}
+      <Card className="min-w-0">
         <CardHeader className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <CardTitle className="text-base">
-              Campaign Spend & Cost Per Lead (Last 30 Days)
+              Campaign ROI Funnel (Spend → Leads → Visits → Bookings)
             </CardTitle>
             <CardDescription>
-              Aggregated from synced Meta Marketing API campaign insights.
+              Cost per Lead, Cost per Site Visit, Cost per Booking & top/bottom
+              performers.
             </CardDescription>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -405,8 +412,29 @@ export function MetaClient({
             )}
           </div>
         </CardHeader>
-        <CardContent>
-          {campaignSummary.length === 0 ? (
+        <CardContent className="space-y-4">
+          {(roi.bestCampaign || roi.worstCampaign) && (
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              {roi.bestCampaign && (
+                <div className="rounded-xl border border-emerald-200 bg-emerald-50/60 p-3 text-xs dark:border-emerald-900/60 dark:bg-emerald-950/30">
+                  <span className="font-semibold text-emerald-700 dark:text-emerald-300">
+                    🏆 Best Performing Campaign:
+                  </span>{" "}
+                  <strong className="text-foreground">{roi.bestCampaign}</strong>
+                </div>
+              )}
+              {roi.worstCampaign && (
+                <div className="rounded-xl border border-red-200 bg-red-50/60 p-3 text-xs dark:border-red-900/60 dark:bg-red-950/30">
+                  <span className="font-semibold text-red-700 dark:text-red-300">
+                    ⚠️ Highest Cost / Needs Attention:
+                  </span>{" "}
+                  <strong className="text-foreground">{roi.worstCampaign}</strong>
+                </div>
+              )}
+            </div>
+          )}
+
+          {roi.rows.length === 0 ? (
             <p className="py-8 text-center text-sm text-muted-foreground">
               No campaign stats synced yet. Click &quot;Sync Now&quot; after
               connecting a Meta account, or run the demo seed script.
@@ -416,35 +444,68 @@ export function MetaClient({
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>Campaign Name</TableHead>
-                    <TableHead className="text-right">Spend (INR)</TableHead>
+                    <TableHead>Campaign</TableHead>
+                    <TableHead className="text-right">Spend</TableHead>
                     <TableHead className="text-right">Leads</TableHead>
-                    <TableHead className="text-right">Cost Per Lead</TableHead>
+                    <TableHead className="text-right">CPL</TableHead>
+                    <TableHead className="text-right">Visits</TableHead>
+                    <TableHead className="text-right">CPV</TableHead>
+                    <TableHead className="text-right">Bookings</TableHead>
+                    <TableHead className="text-right">CPB</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {campaignSummary.map((c) => {
-                    const cpl =
-                      c.leads > 0 ? Math.round(c.spend / c.leads) : null;
-                    return (
-                      <TableRow key={c.campaign_id}>
-                        <TableCell className="font-medium">
-                          {c.campaign_name}
-                        </TableCell>
-                        <TableCell className="text-right font-mono text-xs">
-                          ₹{Math.round(c.spend).toLocaleString("en-IN")}
-                        </TableCell>
-                        <TableCell className="text-right font-semibold">
-                          {c.leads}
-                        </TableCell>
-                        <TableCell className="text-right">
-                          <Badge variant="secondary">
-                            {cpl ? `₹${cpl.toLocaleString("en-IN")}` : "—"}
-                          </Badge>
-                        </TableCell>
-                      </TableRow>
-                    );
-                  })}
+                  {roi.rows.map((c) => (
+                    <TableRow
+                      key={c.campaignId}
+                      className={
+                        c.rating === "best"
+                          ? "bg-emerald-50/40 dark:bg-emerald-950/20"
+                          : c.rating === "worst"
+                          ? "bg-red-50/40 dark:bg-red-950/20"
+                          : undefined
+                      }
+                    >
+                      <TableCell className="font-medium">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span>{c.campaignName}</span>
+                          {c.rating === "best" && (
+                            <Badge variant="success" className="text-[10px]">
+                              Best ROI
+                            </Badge>
+                          )}
+                          {c.rating === "worst" && (
+                            <Badge variant="destructive" className="text-[10px]">
+                              Review
+                            </Badge>
+                          )}
+                        </div>
+                      </TableCell>
+                      <TableCell className="text-right font-mono text-xs">
+                        ₹{c.spend.toLocaleString("en-IN")}
+                      </TableCell>
+                      <TableCell className="text-right font-semibold">
+                        {c.leads}
+                      </TableCell>
+                      <TableCell className="text-right text-xs">
+                        {c.cpl ? `₹${c.cpl.toLocaleString("en-IN")}` : "—"}
+                      </TableCell>
+                      <TableCell className="text-right font-medium">
+                        {c.siteVisits}
+                      </TableCell>
+                      <TableCell className="text-right text-xs">
+                        {c.cpv ? `₹${c.cpv.toLocaleString("en-IN")}` : "—"}
+                      </TableCell>
+                      <TableCell className="text-right font-semibold text-emerald-600 dark:text-emerald-400">
+                        {c.bookings}
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <Badge variant="secondary">
+                          {c.cpb ? `₹${c.cpb.toLocaleString("en-IN")}` : "—"}
+                        </Badge>
+                      </TableCell>
+                    </TableRow>
+                  ))}
                 </TableBody>
               </Table>
             </div>

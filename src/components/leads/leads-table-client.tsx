@@ -39,7 +39,11 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { SourceBadge, StatusBadge } from "@/components/ui/status-badge";
+import {
+  LeadScoreBadge,
+  SourceBadge,
+  StatusBadge,
+} from "@/components/ui/status-badge";
 import { EmptyState } from "@/components/ui/empty-state";
 import { NewLeadDialog } from "@/components/new-lead-dialog";
 import {
@@ -48,6 +52,7 @@ import {
   isFollowupOverdue,
   renderWhatsAppTemplate,
 } from "@/lib/format";
+import { isNoContactIn48Hours } from "@/lib/lead-scoring";
 import { formatIndianPhoneDisplay, toWhatsAppDigits } from "@/lib/phone";
 import {
   buildLeadsWorkbook,
@@ -689,6 +694,7 @@ export function LeadsTableClient({
                     lead.next_followup_at,
                     lead.status
                   );
+                  const noContact48h = isNoContactIn48Hours(lead);
                   const waText = encodeURIComponent(
                     renderWhatsAppTemplate(defaultWhatsappTemplate, {
                       name: lead.name,
@@ -722,6 +728,20 @@ export function LeadsTableClient({
                             {formatIndianPhoneDisplay(lead.phone)}
                           </p>
                         </Link>
+                        <div className="mt-1 flex flex-wrap gap-1">
+                          <LeadScoreBadge
+                            score={lead.score}
+                            tier={lead.score_tier}
+                          />
+                          {noContact48h && (
+                            <Badge
+                              variant="destructive"
+                              className="px-1.5 py-0 text-[10px]"
+                            >
+                              No contact 48h
+                            </Badge>
+                          )}
+                        </div>
                       </TableCell>
                       <TableCell>
                         <p className="text-sm font-medium">
@@ -861,6 +881,12 @@ export function LeadsTableClient({
 
                   <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                     <SourceBadge source={lead.source} />
+                    <LeadScoreBadge score={lead.score} tier={lead.score_tier} />
+                    {isNoContactIn48Hours(lead) && (
+                      <Badge variant="destructive" className="text-[10px]">
+                        No contact 48h
+                      </Badge>
+                    )}
                     {lead.project_interest && (
                       <span className="font-medium text-foreground">
                         {lead.project_interest}

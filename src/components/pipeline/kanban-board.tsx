@@ -31,19 +31,25 @@ import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
-import { SourceBadge } from "@/components/ui/status-badge";
+import { LeadScoreBadge, SourceBadge } from "@/components/ui/status-badge";
 import {
   cn,
   formatBudgetRange,
   formatRelativeTime,
   isFollowupOverdue,
 } from "@/lib/format";
+import {
+  isNoContactIn48Hours,
+  recalculateAndSaveLeadScore,
+} from "@/lib/lead-scoring";
+import { CreateDealDialog } from "@/components/deals/create-deal-dialog";
 import { createClient } from "@/lib/supabase/client";
 import {
   LEAD_STATUSES,
   type Agent,
   type LeadStatus,
   type LeadWithAgent,
+  type UnitWithRelations,
 } from "@/types/database";
 
 function LeadKanbanCard({
@@ -66,6 +72,7 @@ function LeadKanbanCard({
     : undefined;
 
   const overdue = isFollowupOverdue(lead.next_followup_at, lead.status);
+  const noContact48h = isNoContactIn48Hours(lead);
 
   return (
     <Card
@@ -87,10 +94,16 @@ function LeadKanbanCard({
           </Link>
           <div className="mt-1 flex flex-wrap items-center gap-1.5">
             <SourceBadge source={lead.source} />
+            <LeadScoreBadge score={lead.score} tier={lead.score_tier} />
             {overdue && (
               <Badge variant="destructive" className="gap-1 px-1.5 py-0 text-[10px]">
                 <AlertCircle className="h-2.5 w-2.5" />
                 Overdue
+              </Badge>
+            )}
+            {noContact48h && (
+              <Badge variant="destructive" className="px-1.5 py-0 text-[10px]">
+                48h+
               </Badge>
             )}
           </div>
@@ -219,15 +232,18 @@ function KanbanColumn({
 export function KanbanBoard({
   initialLeads,
   agents,
+  units = [],
 }: {
   initialLeads: LeadWithAgent[];
   agents: Agent[];
+  units?: UnitWithRelations[];
 }) {
   const router = useRouter();
   const [leads, setLeads] = React.useState<LeadWithAgent[]>(initialLeads);
   const [activeLead, setActiveLead] = React.useState<LeadWithAgent | null>(null);
   const [search, setSearch] = React.useState("");
   const [agentFilter, setAgentFilter] = React.useState("all");
+  const [wonDealLead, setWonDealLead] = React.useState<LeadWithAgent | null>(null);
 
   React.useEffect(() => {
     setLeads(initialLeads);
@@ -298,7 +314,12 @@ export function KanbanBoard({
       created_by: user?.email || "Pipeline Board",
     });
 
+    await recalculateAndSaveLeadScore(supabase, leadId);
+
     toast.success(`${existing.name} moved to ${statusLabel}`);
+    if (newStatus === "won") {
+      setWonDealLead(existing);
+    }
     router.refresh();
   }
 
@@ -388,6 +409,16 @@ export function KanbanBoard({
           ) : null}
         </DragOverlay>
       </DndContext>
+
+      <CreateDealDialog
+        open={wonDealLead !== null}
+        onOpenChange={(o) => {
+          if (!o) setWonDealLead(null);
+        }}
+        fixedLead={wonDealLead ?? undefined}
+        units={units}
+        agents={agents}
+      />
     </div>
   );
 }

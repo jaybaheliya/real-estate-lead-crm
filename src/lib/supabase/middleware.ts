@@ -2,7 +2,16 @@ import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { getSupabasePublicEnv, isSupabaseConfigured } from "./config";
 
-const PUBLIC_PATHS = ["/login", "/api/meta/webhook", "/api/health"];
+const PUBLIC_PATHS = [
+  "/login",
+  "/enquiry",
+  "/api/enquiry",
+  "/api/meta/webhook",
+  "/api/health",
+  "/manifest.webmanifest",
+  "/sw.js",
+  "/icon.svg",
+];
 
 export async function updateSession(request: NextRequest) {
   let supabaseResponse = NextResponse.next({ request });

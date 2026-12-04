@@ -161,7 +161,7 @@ export function DashboardClient({
 
       {/* Charts Row 1: Leads/Day + Source Pie */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-        <Card className="lg:col-span-2">
+        <Card className="min-w-0 lg:col-span-2">
           <CardHeader>
             <CardTitle className="text-base">Leads Per Day (Last 14 Days)</CardTitle>
             <CardDescription>Daily lead velocity across all channels</CardDescription>
@@ -274,7 +274,7 @@ export function DashboardClient({
 
       {/* Charts Row 2: Campaign Bar + Follow-ups Due Today */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <Card>
+        <Card className="min-w-0">
           <CardHeader>
             <CardTitle className="text-base">
               Leads by Campaign & Cost Per Lead
@@ -337,10 +337,10 @@ export function DashboardClient({
                   {campaignPerf.slice(0, 4).map((c) => (
                     <div
                       key={c.campaign}
-                      className="flex items-center justify-between px-3 py-2 text-xs"
+                      className="flex flex-col gap-1.5 px-3 py-2 text-xs sm:flex-row sm:items-center sm:justify-between"
                     >
                       <span className="truncate font-medium">{c.campaign}</span>
-                      <div className="flex shrink-0 items-center gap-3 text-muted-foreground">
+                      <div className="flex flex-wrap items-center gap-2 text-muted-foreground sm:shrink-0 sm:gap-3">
                         <span>{c.leads} leads</span>
                         <span>
                           Spend:{" "}

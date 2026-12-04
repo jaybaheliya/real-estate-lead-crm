@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { SpeedInsights } from "@vercel/speed-insights/next";
 import "./globals.css";
 import { Providers } from "@/components/providers";
 
@@ -6,6 +7,7 @@ export const metadata: Metadata = {
   title: "PropFlow CRM | Real Estate Lead & Pipeline Management",
   description:
     "Mobile-first Real Estate Lead CRM with Meta Lead Ads integration, Kanban pipeline, Excel/CSV import, and Supabase Realtime alerts.",
+  manifest: "/manifest.webmanifest",
 };
 
 export const viewport: Viewport = {
@@ -27,6 +29,7 @@ export default function RootLayout({
     <html lang="en" suppressHydrationWarning>
       <body className="font-sans antialiased">
         <Providers>{children}</Providers>
+        <SpeedInsights />
       </body>
     </html>
   );

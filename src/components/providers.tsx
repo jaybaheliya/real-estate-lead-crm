@@ -3,6 +3,8 @@
 import * as React from "react";
 import { ThemeProvider } from "next-themes";
 import { Toaster } from "sonner";
+import { LanguageProvider } from "@/lib/i18n";
+import { PwaRegister } from "@/components/pwa-register";
 
 export function Providers({ children }: { children: React.ReactNode }) {
   return (
@@ -12,15 +14,18 @@ export function Providers({ children }: { children: React.ReactNode }) {
       enableSystem
       disableTransitionOnChange
     >
-      {children}
-      <Toaster
-        position="top-right"
-        richColors
-        closeButton
-        toastOptions={{
-          duration: 4500,
-        }}
-      />
+      <LanguageProvider>
+        <PwaRegister />
+        {children}
+        <Toaster
+          position="top-right"
+          richColors
+          closeButton
+          toastOptions={{
+            duration: 4500,
+          }}
+        />
+      </LanguageProvider>
     </ThemeProvider>
   );
 }
