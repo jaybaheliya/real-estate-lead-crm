@@ -16,6 +16,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { AgentSelect } from "@/components/agents/agent-select";
 import { createClient } from "@/lib/supabase/client";
 import { validateIndianPhone } from "@/lib/phone";
 import { parseBudgetToINR } from "@/lib/format";
@@ -232,18 +233,12 @@ export function NewLeadDialog({
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="lead-agent">Assign Agent</Label>
-              <Select
+              <AgentSelect
                 id="lead-agent"
+                agents={agents}
                 value={assignedTo}
-                onChange={(e) => setAssignedTo(e.target.value)}
-              >
-                <option value="">Unassigned</option>
-                {agents.map((a) => (
-                  <option key={a.id} value={a.id}>
-                    {a.name} ({a.role})
-                  </option>
-                ))}
-              </Select>
+                onChange={(id) => setAssignedTo(id)}
+              />
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="lead-budget-min">Budget Min (e.g., 85L, 1.5 Cr)</Label>

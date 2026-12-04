@@ -17,6 +17,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { AgentSelect } from "@/components/agents/agent-select";
 import { createClient } from "@/lib/supabase/client";
 import { recalculateAndSaveLeadScore } from "@/lib/lead-scoring";
 import type { Agent, Lead, Project, Unit } from "@/types/database";
@@ -195,17 +196,12 @@ export function ScheduleVisitDialog({
 
             <div className="space-y-1.5">
               <Label>Assigned Agent</Label>
-              <Select
+              <AgentSelect
+                agents={agents}
                 value={agentId}
-                onChange={(e) => setAgentId(e.target.value)}
-              >
-                <option value="">Unassigned</option>
-                {agents.map((a) => (
-                  <option key={a.id} value={a.id}>
-                    {a.name}
-                  </option>
-                ))}
-              </Select>
+                onChange={(id) => setAgentId(id)}
+                showRole={false}
+              />
             </div>
 
             <div className="space-y-1.5">

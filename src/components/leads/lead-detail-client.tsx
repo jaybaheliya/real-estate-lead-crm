@@ -57,6 +57,7 @@ import { LeadCalculatorDrawer } from "@/components/tools/lead-calculator-drawer"
 import { ScheduleVisitDialog } from "@/components/visits/schedule-visit-dialog";
 import { CreateDealDialog } from "@/components/deals/create-deal-dialog";
 import { DocumentVault } from "@/components/leads/document-vault";
+import { AgentSelect } from "@/components/agents/agent-select";
 import {
   formatBudgetRange,
   formatINRCompact,
@@ -240,9 +241,10 @@ export function LeadDetailClient({
     router.refresh();
   }
 
-  async function handleAgentChange(agentId: string) {
+  async function handleAgentChange(agentId: string, createdAgent?: Agent) {
     const nextAgentId = agentId || null;
-    const agentObj = agents.find((a) => a.id === nextAgentId) || null;
+    const agentObj =
+      createdAgent || agents.find((a) => a.id === nextAgentId) || null;
     setLead((prev) => ({
       ...prev,
       assigned_to: nextAgentId,
@@ -513,17 +515,11 @@ export function LeadDetailClient({
                   <UserCheck className="h-3.5 w-3.5 text-muted-foreground" />
                   Assigned Agent
                 </Label>
-                <Select
+                <AgentSelect
+                  agents={agents}
                   value={lead.assigned_to || ""}
-                  onChange={(e) => handleAgentChange(e.target.value)}
-                >
-                  <option value="">Unassigned</option>
-                  {agents.map((a) => (
-                    <option key={a.id} value={a.id}>
-                      {a.name} ({a.role})
-                    </option>
-                  ))}
-                </Select>
+                  onChange={(id, created) => handleAgentChange(id, created)}
+                />
               </div>
 
               <form

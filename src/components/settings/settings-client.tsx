@@ -8,12 +8,20 @@ import {
   FileSpreadsheet,
   Loader2,
   MessageSquarePlus,
+  Pencil,
   Star,
   Trash2,
   UserPlus,
   Users,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import {
   Card,
   CardContent,
@@ -27,7 +35,8 @@ import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { createClient } from "@/lib/supabase/client";
-import { formatIndianPhoneDisplay, validateIndianPhone } from "@/lib/phone";
+import { formatIndianPhoneDisplay } from "@/lib/phone";
+import { findDuplicateAgent, validateAgentInput } from "@/lib/agents";
 import type { Agent, WhatsappTemplate } from "@/types/database";
 
 export function SettingsClient({
@@ -49,6 +58,13 @@ export function SettingsClient({
   const [agentEmail, setAgentEmail] = React.useState("");
   const [savingAgent, setSavingAgent] = React.useState(false);
 
+  // Edit agent modal
+  const [editingAgent, setEditingAgent] = React.useState<Agent | null>(null);
+  const [editName, setEditName] = React.useState("");
+  const [editPhone, setEditPhone] = React.useState("");
+  const [editRole, setEditRole] = React.useState("Sales Executive");
+  const [editEmail, setEditEmail] = React.useState("");
+
   // Template form
   const [tplName, setTplName] = React.useState("");
   const [tplCategory, setTplCategory] = React.useState("Follow-up");
@@ -62,37 +78,100 @@ export function SettingsClient({
 
   async function handleAddAgent(e: React.FormEvent) {
     e.preventDefault();
-    const phoneCheck = validateIndianPhone(agentPhone);
-    if (!phoneCheck.valid || !phoneCheck.normalized) {
-      toast.error(phoneCheck.error || "Invalid Indian phone number.");
+    const check = validateAgentInput({
+      name: agentName,
+      phone: agentPhone,
+      role: agentRole,
+      email: agentEmail || null,
+    });
+    if (!check.valid || !check.data) {
+      toast.error(check.error || "Invalid agent details.");
+      return;
+    }
+
+    const dup = findDuplicateAgent(agents, {
+      phone: check.data.phone,
+      email: check.data.email,
+    });
+    if (dup) {
+      toast.error(dup);
       return;
     }
 
     setSavingAgent(true);
     try {
-      const supabase = createClient();
-      const { data, error } = await supabase
-        .from("agents")
-        .insert({
-          name: agentName.trim(),
-          phone: phoneCheck.normalized,
-          role: agentRole,
-          email: agentEmail.trim() || null,
-          is_active: true,
-        })
-        .select("*")
-        .single();
-
-      if (error) {
-        toast.error(error.message);
+      const res = await fetch("/api/agents", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(check.data),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.agent) {
+        toast.error(json.error || "Failed to add agent");
         return;
       }
 
-      setAgents((prev) => [...prev, data as Agent]);
+      setAgents((prev) => [...prev, json.agent as Agent]);
       setAgentName("");
       setAgentPhone("");
       setAgentEmail("");
-      toast.success("Agent added");
+      toast.success("Unique agent created and saved");
+      router.refresh();
+    } finally {
+      setSavingAgent(false);
+    }
+  }
+
+  function openEditAgent(agent: Agent) {
+    setEditingAgent(agent);
+    setEditName(agent.name);
+    setEditPhone(agent.phone);
+    setEditRole(agent.role);
+    setEditEmail(agent.email || "");
+  }
+
+  async function handleUpdateAgent(e: React.FormEvent) {
+    e.preventDefault();
+    if (!editingAgent) return;
+    const check = validateAgentInput({
+      name: editName,
+      phone: editPhone,
+      role: editRole,
+      email: editEmail || null,
+    });
+    if (!check.valid || !check.data) {
+      toast.error(check.error || "Invalid agent details.");
+      return;
+    }
+    const dup = findDuplicateAgent(
+      agents,
+      { phone: check.data.phone, email: check.data.email },
+      editingAgent.id
+    );
+    if (dup) {
+      toast.error(dup);
+      return;
+    }
+
+    setSavingAgent(true);
+    try {
+      const res = await fetch("/api/agents", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: editingAgent.id, ...check.data }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.agent) {
+        toast.error(json.error || "Failed to update agent");
+        return;
+      }
+      setAgents((prev) =>
+        prev.map((a) =>
+          a.id === editingAgent.id ? (json.agent as Agent) : a
+        )
+      );
+      setEditingAgent(null);
+      toast.success("Agent details saved");
       router.refresh();
     } finally {
       setSavingAgent(false);
@@ -343,6 +422,14 @@ export function SettingsClient({
                       <Button
                         size="sm"
                         variant="outline"
+                        onClick={() => openEditAgent(agent)}
+                      >
+                        <Pencil className="h-3.5 w-3.5" />
+                        Edit
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="outline"
                         onClick={() => handleToggleAgentActive(agent)}
                       >
                         {agent.is_active ? "Deactivate" : "Activate"}
@@ -481,6 +568,78 @@ export function SettingsClient({
           </CardContent>
         </Card>
       </div>
+
+      <Dialog
+        open={editingAgent !== null}
+        onOpenChange={(o) => {
+          if (!o) setEditingAgent(null);
+        }}
+      >
+        <DialogContent
+          onClose={() => setEditingAgent(null)}
+          className="max-w-md"
+        >
+          <DialogHeader>
+            <DialogTitle>Edit Agent Details</DialogTitle>
+            <DialogDescription>
+              Mobile number and email must remain unique across your team.
+            </DialogDescription>
+          </DialogHeader>
+          <form onSubmit={handleUpdateAgent} className="space-y-3">
+            <div className="space-y-1.5">
+              <Label>Name *</Label>
+              <Input
+                value={editName}
+                onChange={(e) => setEditName(e.target.value)}
+                required
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label>Unique Indian Mobile *</Label>
+              <Input
+                value={editPhone}
+                onChange={(e) => setEditPhone(e.target.value)}
+                required
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label>Role</Label>
+              <Select
+                value={editRole}
+                onChange={(e) => setEditRole(e.target.value)}
+              >
+                <option value="Sales Executive">Sales Executive</option>
+                <option value="Senior Advisor">Senior Advisor</option>
+                <option value="Sales Manager">Sales Manager</option>
+                <option value="Site Visit Specialist">
+                  Site Visit Specialist
+                </option>
+              </Select>
+            </div>
+            <div className="space-y-1.5">
+              <Label>Email (Unique, Optional)</Label>
+              <Input
+                type="email"
+                value={editEmail}
+                onChange={(e) => setEditEmail(e.target.value)}
+              />
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setEditingAgent(null)}
+              >
+                Cancel
+              </Button>
+              <Button type="submit" disabled={savingAgent}>
+                {savingAgent && <Loader2 className="h-4 w-4 animate-spin" />}
+                Save Changes
+              </Button>
+            </div>
+          </form>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

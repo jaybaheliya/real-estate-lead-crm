@@ -20,6 +20,12 @@ alter table public.leads
 
 create index if not exists idx_leads_score on public.leads(score desc);
 
+-- Ensure unique sales agents by normalized phone and email
+create unique index if not exists idx_agents_phone_unique on public.agents(phone);
+create unique index if not exists idx_agents_email_unique
+  on public.agents(lower(email))
+  where email is not null and length(trim(email)) > 0;
+
 -- ----------------------------------------------------------------------------
 -- 2. INVENTORY: PROJECTS, TOWERS, UNITS
 -- ----------------------------------------------------------------------------

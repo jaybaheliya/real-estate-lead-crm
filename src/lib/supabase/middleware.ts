@@ -8,6 +8,7 @@ const PUBLIC_PATHS = [
   "/api/enquiry",
   "/api/meta/webhook",
   "/api/health",
+  "/_vercel",
   "/manifest.webmanifest",
   "/sw.js",
   "/icon.svg",

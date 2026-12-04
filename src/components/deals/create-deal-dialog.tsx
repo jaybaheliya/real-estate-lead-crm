@@ -17,6 +17,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { Checkbox } from "@/components/ui/checkbox";
+import { AgentSelect } from "@/components/agents/agent-select";
 import { formatINRCompact } from "@/lib/format";
 import { createClient } from "@/lib/supabase/client";
 import type {
@@ -276,17 +277,12 @@ export function CreateDealDialog({
 
             <div className="space-y-1.5">
               <Label>Closing Agent</Label>
-              <Select
+              <AgentSelect
+                agents={agents}
                 value={agentId}
-                onChange={(e) => setAgentId(e.target.value)}
-              >
-                <option value="">Unassigned</option>
-                {agents.map((a) => (
-                  <option key={a.id} value={a.id}>
-                    {a.name}
-                  </option>
-                ))}
-              </Select>
+                onChange={(id) => setAgentId(id)}
+                showRole={false}
+              />
             </div>
 
             <div className="space-y-1.5">
